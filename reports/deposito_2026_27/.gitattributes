@@ -1,0 +1,2 @@
+# Depósito: os bytes não podem mudar no checkout, senão o MANIFEST.sha256 deixa de conferir.
+* -text
