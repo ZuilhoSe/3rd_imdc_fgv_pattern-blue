@@ -162,3 +162,15 @@ O primeiro artigo passa a tratar só de dengue. O teste da seção 6 não será 
 - **Consequência para a tese (seção 7):** sem teste confirmatório não há como afirmar ganho. Vale o ramo "sem ganho ou inconclusivo", e a tese do artigo é a de diagnóstico. O C2 é relatado como o melhor candidato no desenvolvimento, sem confirmação.
 - **O que continua valendo:** a escolha do C2 (E4), todos os candidatos relatados (seção 5, item 4) e o depósito das previsões 2026/27 (seção 8), que é o único teste limpo restante e será pontuado depois da EW40/2027, fora deste artigo.
 - **O que fica sem efeito neste artigo:** a seção 6 e as emendas E5 e E6, mantidas aqui como registro.
+
+### E8 — 2026-11-25, antes de treinar o corte final e de montar qualquer previsão 2026/27: composição do depósito
+
+A seção 8 pede as previsões 2026/27 de todos os candidatos, mas o TFT do corte final (`final`, EW25/2026) só existia com a semente 42 na RTX 3050, de antes do protocolo. Fica assim:
+
+- **C1:** média de quantis das sementes 1, 2, 3, 4 e 42 treinadas no HPC no corte final (`final_s1` a `final_s42`, lista em `hpc/tags_final_v3.txt`), como na E1 e com os hiperparâmetros de `src/run_v3.sh`. O `final` antigo (semente 42, RTX 3050) vai ao lado como sensibilidade ao hardware, sem ser candidato.
+- **C2, C3 e C4:** como nos 10 cortes (seção 4 e E2), com o B2 e o B3 do corte de 2026. **C5:** como na E3.
+- **Baselines:** B1, B2 e B3 do corte de 2026 também entram, porque o B3 é a referência da métrica primária.
+- **rho:** o do corte de 2026 pela regra de sempre (cortes ≤ 2024), já em `reports/v3/rho_by_cut.csv` para os modelos que existiam; para o C1 das sementes do HPC, a mesma regra aplicada às pontuações já calculadas do C1.
+- **Formato:** as 9 colunas de quantis por semana, de EW41/2026 a EW40/2027, para as 26 UFs (sem o ES) e as 15 cidades, um arquivo por modelo e nível, com SHA-256 em `reports/deposito_2026_27/MANIFEST.sha256`, commit e tag `deposito-2026-11-27` ou anterior.
+- **Dados:** os mesmos hashes da seção 1, até EW25/2026. Nenhum dado da temporada 2026/27 foi baixado ou olhado.
+- **Se o HPC não terminar até 2026-11-27:** o C1 do depósito usa as sementes que terminarem, e isso é registrado em outra emenda antes do commit.

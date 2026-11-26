@@ -1,0 +1,7 @@
+# Depósito 2026/27 (protocolo congelado, seção 8; emenda E8): v3 no corte final (EW25/2026), 5 sementes no HPC.
+# Uma tag por linha; o sufixo _s<n> define a semente (common.tag_seed).
+final_s1
+final_s2
+final_s3
+final_s4
+final_s42
