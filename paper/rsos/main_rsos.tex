@@ -1,0 +1,400 @@
+%% Royal Society Open Science manuscript, built on rsos.cls (Techset/Royal Society class,
+%% distributed with the rticles package). Compile from paper/rsos/:
+%%   pdflatex main_rsos && bibtex main_rsos && pdflatex main_rsos && pdflatex main_rsos
+%% Every number comes from ../generated/*.tex (make_results.py, make_figures.py, audit_architecture.py).
+
+\documentclass[]{rsos}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\graphicspath{{../generated/}}
+\input{../generated/results.tex}
+\input{../generated/architecture.tex}
+\input{../generated/figures.tex}
+
+\newcommand{\pending}[1]{\textcolor[rgb]{0.6,0,0}{[TO DO: #1]}}
+
+%% rsos.cls defines \ethics, \dataccess, \aucontribute, \competing, \funding and \ack.
+%% The AI-use declaration is newer than the class; same style.
+\makeatletter
+\def\aiuse#1{{\vskip5.5pt\noindent \textcolor{jobcolor}{\fontsize{9}{11}\selectfont Declaration of AI use.}\fontsize{8}{11}\selectfont\enskip #1}}
+\makeatother
+
+\begin{document}
+
+\Year{2026}
+
+\title{Can deep learning beat climatology in season-ahead dengue forecasting? A ten-season rolling-origin evaluation in Brazil}
+
+\author{Zuilho Rodrigues Castro Segundo$^{1}$, Iasmim Ferreira de Almeida$^{1}$ and Flávio Codeço Coelho$^{1}$}
+
+\address{$^{1}$School of Applied Mathematics (EMAp), Fundação Getulio Vargas (FGV), Rio de Janeiro, Brazil}
+
+\subject{health and disease and epidemiology, computer modelling and simulation, statistics}
+
+\keywords{dengue, probabilistic forecasting, Temporal Fusion Transformer, climatology, Richards curve, weighted interval score}
+
+\corres{Zuilho Rodrigues Castro Segundo\\
+\email{\pending{e-mail}}}
+
+\begin{abstract}
+Dengue control requires decisions months before transmission begins, a horizon at which historical climatologies are hard to beat. We asked whether deep learning adds information to climatology in season-ahead dengue forecasting in Brazil. A global Temporal Fusion Transformer, trained on weekly cases, climate and ocean indices from 5,570 municipalities, predicted in June the total cases and epidemic-curve shape of the following season. Five candidates, fixed in a frozen protocol, were evaluated over ten seasons (2015/16 to 2024/25) with a rolling origin, so that each season was forecast by a model that had not seen it. The primary metric was the weighted interval score relative to a parameter climatology across 26 federative units. The Transformer alone tied with climatology (\COneRel; 95\% confidence interval \COneLow--\COneHigh) and varied markedly between random seeds. An equal-weight quantile average of the Transformer and two climatologies performed best (\CTwoRel; \CTwoLow--\CTwoHigh), beating climatology in \CTwoBelow{} of 10 seasons. All models underpredicted large epidemics, which made up \UnderMin--\UnderMax\% of the score in the three latest seasons. Because the combination was selected on these seasons, it still needs prospective confirmation.
+\end{abstract}
+
+\maketitle
+
+%% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Dengue is endemic in almost every Brazilian municipality, and the 2023/24 season was the largest in the weekly notification series used here, which starts in 2010. Decisions on vector control, laboratory supplies and hospital beds are taken months before transmission starts, so forecasts that cover a whole season in advance would be useful to health managers. Open forecasting challenges have become the main way of comparing probabilistic methods for the disease~\cite{johansson2019challenge,araujo2025sprint}, following the experience with seasonal influenza in the United States~\cite{reich2019flu}. In the 3rd Infodengue-Mosqlimate Dengue Challenge (IMDC 2026), forecasts are issued at epidemiological week (EW) 25 and cover EW41 to EW40 of the following year, 16 to 68 weeks ahead~\cite{imdc2026}.
+
+At this horizon, the weather that drives transmission is not yet known, and a climatology, which simply repeats the historical distribution of past seasons, is a strong reference. Two lines of work suggest that it can be improved upon. Ensembles that average several models are, on average, better calibrated and more accurate than their members~\cite{ray2018ensembles,reich2019flu}. Deep sequence models, such as the Temporal Fusion Transformer (TFT)~\cite{lim2021tft}, and pretrained time-series foundation models~\cite{ansari2024chronos} can learn from many related series at once. Whether these models add information to a climatology a full season ahead, rather than only a few weeks ahead, is less clear. The version of our model submitted to the challenge had a weighted interval score (WIS) 1.6 times that of the official state-level baseline (ratio \RatioSubmitted), which motivated the evaluation reported here.
+
+In Brazil, season-ahead dengue forecasting has mostly relied on statistical models driven by climate. Lowe and colleagues issued probabilistic forecasts for the 553 microregions three months before the 2014 World Cup, using seasonal climate forecasts in a Bayesian spatio-temporal model~\cite{lowe2014worldcup}, and later evaluated the same framework over several seasons~\cite{lowe2016elife}. Routine surveillance, in contrast, works on a much shorter horizon: Infodengue issues weekly nowcasts and alerts for every municipality~\cite{codeco2018infodengue}, and the Episcanner pipeline describes each past municipal epidemic by the parameters of a Richards curve~\cite{araujo2025episcanner}. The IMDC brings these two scales together, by asking for weekly forecasts of a season that starts four months later~\cite{imdc2026,araujo2025sprint}. Our formulation borrows the Episcanner description of an epidemic and asks a deep model to forecast it.
+
+We ask a narrow question: does a deep model that predicts season descriptors add information to a climatology? Our contributions are:
+\begin{enumerate}
+  \item a global formulation that predicts the total and the Richards-curve shape of the season for all 5,570 Brazilian municipalities with one network;
+  \item a rolling-origin evaluation over 10 seasons, under a protocol frozen before the final runs, with seed-to-seed variability measured;
+  \item a diagnostic of where the models fail, which identifies the underprediction of large epidemics as the main limitation of every model tested, including the climatologies.
+\end{enumerate}
+
+%% ---------------------------------------------------------------------------
+\section{Material and methods}
+
+\subsection{Data}
+
+The dataset contains weekly dengue cases for the 5,570 municipalities from 3 January 2010 to 21 June 2026 (EW25/2026). Table~\ref{tab:data} summarizes the variables. The hashes of the files used are recorded in the protocol manifest.
+
+\begin{table}[!ht]
+\caption{Variables used by the Temporal Fusion Transformer.}
+\label{tab:data}
+\centering\small
+\begin{tabular}{@{}p{3.2cm}p{9.4cm}@{}}
+\toprule
+Block & Content \\
+\midrule
+Cases & Weekly dengue cases and incidence by municipality; chikungunya cases as a covariate \\
+Observed climate & ERA5 reanalysis via Mosqlimate: temperature, rainfall, humidity, pressure, thermal range and rainy days \\
+Climate forecasts & Temperature, rainfall and humidity, from monthly issues \\
+Ocean indices & El Niño--Southern Oscillation, Indian Ocean Dipole and Pacific Decadal Oscillation \\
+Online searches & Afya accesses from 2021 onward, with an availability indicator \\
+Static & State, K\"oppen class, biome, macroregion and health region \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The evaluation covers 26 federative units, hereafter \emph{states} (Esp\'irito Santo is excluded, as in the challenge), and the 15 cities of the municipal track.
+
+\subsection{Season descriptors}
+
+The model does not forecast cases week by week. It predicts four descriptors of each municipality-season and reconstructs the weekly curve from them (figure~\ref{fig:pipeline}). We call season $s$ the period from EW41 of year $s-1$ to EW40 of year $s$. The descriptors are the log of total cases and the three parameters of a Richards curve~\cite{richards1959}. With $a=\alpha$, $b=\alpha\beta$ and $t_j$ the peak week, indexed from the start of the season (EW41 $=0$), the cumulative fraction of cases at week $t$ is
+\begin{equation}
+F(t) = 1 - \left[1 + a\,e^{\,b\,(t-t_j)}\right]^{-1/a}.
+\end{equation}
+Cases in week $t$ are proportional to $F(t)-F(t-1)$, normalized to sum to the season total. The Richards fits were produced by our own procedure and are not those published by Episcanner~\cite{araujo2025episcanner}. They cover 27\% of the municipality-seasons; the shape loss is not computed for the others.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=2pt,align=center,font=\scriptsize,minimum height=1.15cm,text width=1.95cm,fill=black!3},
+  arrow/.style={-{Stealth[length=1.8mm]},black!65},
+  node distance=0.3cm]
+\node[box] (a) {52 weeks of history up to EW25};
+\node[box,right=of a] (b) {Global TFT: 7 quantiles of 4 descriptors};
+\node[box,right=of b] (c) {Draws and Richards curve};
+\node[box,right=of c] (d) {State sum with Gaussian copula};
+\node[box,right=of d,fill=blue!8] (e) {C2: quantile mean with B2 and B3};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arrow] (\x) -- (\y);
+\end{tikzpicture}
+\caption{From the historical series to the weekly forecast of the selected candidate, C2.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Temporal Fusion Transformer}
+
+We use a global TFT~\cite{lim2021tft}, implemented in PyTorch Forecasting 1.7.0 and shared by all municipalities (figure~\ref{fig:tft}). A new network is trained for each cut and seed. All \TFTRuns{} networks have the same architecture, with \TFTParams{} trainable parameters (table~\ref{tab:tftparams}).
+
+\begin{figure}[!ht]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm,
+  lay/.style={draw=black!55,rounded corners=2pt,align=center,font=\footnotesize,fill=black!3,minimum height=0.8cm,inner sep=2pt},
+  input/.style={lay,fill=black!12},
+  stat/.style={lay,fill=orange!14},
+  outp/.style={lay,fill=blue!12},
+  arrow/.style={-{Stealth[length=1.8mm]},black!65},
+  lab/.style={font=\scriptsize,text=black!75}]
+\node[input,text width=3.1cm] (si) at (1.7,0) {Static inputs\\\TFTStaticVars{} variables};
+\node[input,text width=3.9cm] (ei) at (7.2,0) {Encoder inputs: \TFTEncoderVars{} variables, up to 52 weeks};
+\node[input,text width=3.9cm] (di) at (12.6,0) {Decoder inputs: \TFTDecoderVars{} known variables, 1 week};
+\node[stat,text width=3.1cm] (sv) at (1.7,-1.45) {Variable selection};
+\node[lay,text width=3.9cm] (ev) at (7.2,-1.45) {Variable selection};
+\node[lay,text width=3.9cm] (dv) at (12.6,-1.45) {Variable selection};
+\node[stat,text width=3.1cm] (ctx) at (1.7,-3.35) {Static covariate encoders: 4 contexts};
+\node[lay,text width=3.9cm] (le) at (7.2,-3.35) {LSTM encoder\\1 layer, 32 units};
+\node[lay,text width=3.9cm] (ld) at (12.6,-3.35) {LSTM decoder\\1 layer, 32 units};
+\node[lay,text width=9.3cm] (en) at (9.9,-4.75) {Static enrichment (gated residual network)};
+\node[lay,text width=9.3cm] (at) at (9.9,-5.9) {Interpretable multi-head attention: 2 heads, causal mask};
+\node[lay,text width=9.3cm] (gr) at (9.9,-7.05) {Position-wise gated residual network};
+\node[outp,text width=9.3cm] (ou) at (9.9,-8.2) {4 linear heads, 7 quantiles each: $\log$ total cases, $\alpha$, $\beta$, $t_j$};
+\foreach \a/\b in {si/sv,ei/ev,di/dv,sv/ctx,ev/le,dv/ld,le/en,en/at,at/gr,gr/ou} \draw[arrow] (\a) -- (\a |- \b.north);
+\draw[arrow] (ld.south) -- (ld.south |- en.north);
+\draw[arrow] (le) -- node[lab,above] {state} (ld);
+\draw[arrow] (ctx) -- node[lab,above] {$c_h,\,c_c$} (le);
+\draw[arrow] (ctx.south) |- node[lab,pos=0.75,above] {$c_e$} (en.west);
+\draw[arrow] (3.0,-2.95) -- (3.0,-2.4) -- (8.5,-2.4) -- (8.5,-1.85);
+\draw[arrow] (8.5,-2.4) -- (13.9,-2.4) -- (13.9,-1.85);
+\node[lab,above] at (4.2,-2.4) {$c_s$};
+\end{tikzpicture}}
+\caption{Architecture of the Temporal Fusion Transformer. Orange blocks process static inputs. The contexts $c_s$, $c_h$, $c_c$ and $c_e$ condition variable selection, the initial LSTM states and the static enrichment. Gated skip connections around the LSTM, attention and position-wise layers are omitted.}
+\label{fig:tft}
+\end{figure}
+
+\paragraph{Samples.} A sample pairs a municipality with a week $w$ of year $X$. The encoder reads up to 52 weeks before $w$ (at least 20), and the decoder has a single step, at $w$. The target is the set of four descriptors of season $X+1$. The decoder step is not a forecast horizon: it is the position at which the network issues the descriptors of the whole season, so the TFT is used here as a sequence-to-one model. Training samples use $w$ from EW20 to EW32. Validation and forecasting use $w=$ EW26, so that the encoder ends at the cut.
+
+\paragraph{Inputs.} Table~\ref{tab:tftinputs} lists the inputs. No municipality identifier is used. Each municipality is represented by its static covariates, including the centre and scale of its past targets.
+
+\begin{table}[!ht]
+\caption{Inputs of the Temporal Fusion Transformer.}
+\label{tab:tftinputs}
+\centering\small
+\begin{tabular}{@{}p{2.9cm}cp{9.0cm}@{}}
+\toprule
+Group & $n$ & Variables \\
+\midrule
+Static categorical & 5 & State, K\"oppen class, biome, macroregion and health region (embedding sizes 10, 5, 4, 4 and 48) \\
+Static real & 9 & Encoder length; centre and scale of each of the 4 normalized targets \\
+Known (all steps) & 8 & Week of the season with its sine and cosine, log population, forecast temperature, rainfall and humidity, relative time index \\
+Observed (encoder) & 20 & Log dengue cases, log incidence and log chikungunya cases; mean, minimum and maximum of temperature, rainfall and humidity; pressure, thermal range and rainy days; ENSO, IOD and PDO; log Afya accesses and their availability indicator \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Network.} Categorical inputs pass through embeddings, and each real input through a linear layer of size 16. Variable selection networks weight the inputs of each block. Static covariate encoders produce four context vectors, which condition variable selection, the initial hidden and cell states of the LSTM and the static enrichment. The hidden size is 32 and the dropout is 0.1 throughout. Most of the parameters are in the variable selection networks (table~\ref{tab:tftparams}).
+
+\begin{table}[!ht]
+\caption{Trainable parameters of the Temporal Fusion Transformer by block.}
+\label{tab:tftparams}
+\centering\small
+\input{../generated/tab_tft_params.tex}
+\end{table}
+
+\paragraph{Loss.} Targets are normalized by municipality, using only seasons completed before the cut. The log total and $t_j$ are not transformed; $\alpha$ uses a logit transform and $\beta$ a log transform. With $\ell_\tau$ the pinball loss and $\tau \in \mathcal{T}=\{0.02, 0.10, 0.25, 0.50, 0.75, 0.90, 0.98\}$, the loss over $N$ samples is, up to a constant factor,
+\begin{equation}
+\mathcal{L} = \frac{1}{N}\sum_{i=1}^{N}\sum_{d=1}^{4} w_{id}\sum_{\tau\in\mathcal{T}}\ell_\tau\!\left(y_{id}-\hat{q}_{id\tau}\right).
+\end{equation}
+For the log total, $w_{id}=1$. For the three shape descriptors, $w_{id}=\delta_i/\pi$, where $\delta_i$ is 1 if the target season of sample $i$ has a Richards fit and 0 otherwise, and $\pi$ is the share of municipality-seasons with a fit at the cut.
+
+\paragraph{Training.} Each cut $Y$ is trained in two stages. The first uses target seasons up to $Y-2$ and stops early on the loss of season $Y-1$, with a patience of 5 and at most 25 epochs of 400 batches of 256 samples. It uses Adam with a learning rate of 0.003, halved after 3 epochs without improvement, and gradient-norm clipping at 0.1. The second stage restarts from the best checkpoint and runs 3 epochs on all target seasons up to $Y-1$, with a learning rate of 0.0003 and no validation. Each cut was trained with 5 seeds (1, 2, 3, 4 and 42) on an A100 GPU. The best validation epoch had a median of \TFTBestMedian{} and ranged from \TFTBestMin{} to \TFTBestMax; it was the last allowed epoch in \TFTBestAtLimit{} of the \TFTRuns{} runs, so the limit may have stopped these runs before convergence.
+
+\subsection{From descriptors to weekly forecasts}
+
+For each municipality, each descriptor is sampled by inverse transform from its 7 predicted quantiles, with linear interpolation between them. Draws beyond the 2\% and 98\% levels are held at those quantiles, and the four descriptors are sampled independently. City forecasts use 3,000 draws. State forecasts use 1,000 draws and sum the curves of all municipalities in each draw, with dependence between municipalities given by a one-factor Gaussian copula with parameter $\rho$, applied to each descriptor. The draws yield the 9 quantiles required by the challenge in each week. C1 averages these weekly quantiles over the 5 seeds.
+
+\subsection{Baselines and candidates}
+
+Table~\ref{tab:models} lists the models. The candidate list was closed in the protocol, before the new seeds were run. Exploratory single-seed versions of C1 and C3 had already been evaluated on these seasons. C5 tests whether a pretrained foundation model~\cite{ansari2024chronos}, applied without training, can replace the whole pipeline.
+
+\begin{table}[!ht]
+\caption{Baselines and candidates. B3 is the primary reference.}
+\label{tab:models}
+\centering\small
+\begin{tabular}{@{}lp{11.6cm}@{}}
+\toprule
+Id & Description \\
+\midrule
+B1 & Persistence of the last 52 weeks, with an empirical multiplicative error \\
+B2 & Case climatology: historical quantiles by season week, in a $\pm 2$-week window \\
+B3 & Parameter climatology: historical quantiles of each municipality's descriptors \\
+C1 & TFT, quantile mean of the 5 seeds \\
+C2 & Quantile mean of B2, B3 and C1, with equal weights \\
+C3 & Total predicted by C1 with the shape of B3 \\
+C4 & Quantile gradient boosting of the log total, with the shape of B3 \\
+C5 & Chronos-Bolt Small, zero-shot, applied directly to state and city series \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rolling-origin evaluation}
+
+For each year $Y$ from 2015 to 2024, we train a new model using only data up to EW25 of $Y$ and forecast from EW41 of $Y$ to EW40 of $Y+1$ (figure~\ref{fig:origin}). Inputs, targets, normalizer, training and validation all respect this cut. The 2024/25 forecast, for example, comes from a model that never saw that season.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=0.62cm,y=0.5cm,font=\footnotesize]
+\foreach \row/\yr in {0/2015,1/2016,3/2023,4/2024} {
+  \pgfmathsetmacro{\cutx}{\yr-2010+0.47}
+  \pgfmathsetmacro{\startx}{\yr-2010+0.77}
+  \pgfmathsetmacro{\endx}{\yr-2010+1.77}
+  \fill[black!28] (0,-\row) rectangle (\cutx,-\row+0.62);
+  \fill[blue!65!black] (\startx,-\row) rectangle (\endx,-\row+0.62);
+  \node[anchor=east] at (-0.1,-\row+0.3) {Cut \yr};
+}
+\node at (8,-1.75) {$\vdots$};
+\draw[black!55] (0,-4.4) -- (16,-4.4);
+\foreach \a in {2010,2014,2018,2022,2026} {
+  \pgfmathsetmacro{\px}{\a-2010}
+  \draw[black!55] (\px,-4.4) -- (\px,-4.55);
+  \node[anchor=north] at (\px,-4.55) {\a};
+}
+\fill[black!28] (2.2,-6.2) rectangle (2.8,-5.8);
+\node[anchor=west] at (2.9,-6) {data used for training};
+\fill[blue!65!black] (9.2,-6.2) rectangle (9.8,-5.8);
+\node[anchor=west] at (9.9,-6) {forecast season};
+\end{tikzpicture}
+\caption{Rolling-origin scheme: each season is forecast by a model that has not seen it.}
+\label{fig:origin}
+\end{figure}
+
+\subsection{Metrics}
+
+Forecasts are scored with the weighted interval score~\cite{bracher2021wis}, a proper scoring rule~\cite{gneiting2007scoring} computed from the median $m$ and the 50\%, 80\%, 90\% and 95\% central intervals:
+\begin{equation}
+\mathrm{WIS} = \frac{1}{K+\tfrac12}\left(\tfrac12\,|y-m| + \sum_{k=1}^{K}\frac{\alpha_k}{2}\,\mathrm{IS}_{\alpha_k}\right),
+\end{equation}
+where $\mathrm{IS}_{\alpha}$ is the interval score of the central $(1-\alpha)$ interval. The WIS decomposes into dispersion, underprediction and overprediction~\cite{bracher2021wis}.
+
+The primary metric is the WIS relative to B3 across states, given by the geometric mean of $(\mathrm{WIS}_{\text{model}}+1)/(\mathrm{WIS}_{\text{B3}}+1)$ over unit-seasons. Values below 1 favour the model. Because it is a mean of ratios, each state-season has the same weight regardless of its size. The 95\% confidence intervals come from a bootstrap of seasons. The copula parameter $\rho$ of each cut $Y$ is selected using only cuts up to $Y-2$, on the grid $\{0.5,\,0.8,\,1.0\}$, with 0.5 when no history is available.
+
+The secondary metrics are the relative WIS across cities, the WIS ratio against the official IMDC baselines (PROCC for states and EMAp LSTM for cities), the empirical coverage of the central intervals and the WIS components.
+
+\subsection{Preregistration}
+
+The protocol was frozen on 15 November 2026, before the new seeds were run and the candidates were built, and was published as a repository tag. Later changes were recorded as dated amendments, published in the repository on 18 November 2026. The selected candidate is the one with the lowest relative WIS across states. The protocol also planned a confirmatory test on chikungunya, which was withdrawn before any TFT training or scoring (amendment E7). This paper therefore has no confirmatory test.
+
+\paragraph{Prospective forecasts.} The protocol also required forecasts of every model for the 2026/27 season to be deposited before the scoring of this paper. The rules were fixed in an amendment (E8) before the final cut was trained: C1 is the quantile mean of five new networks trained with data up to EW25/2026 (seeds 1, 2, 3, 4 and 42), and the other models follow the same procedure as in the ten development cuts. In the first training stage of these networks, early stopping ended training after 6 to 9 epochs, much earlier than in the development cuts. The forecasts of all models, at state and city level, were published on 26 November 2026 with the SHA-256 hash of each file, and will be scored after EW40/2027.
+
+%% ---------------------------------------------------------------------------
+\section{Results}
+
+\subsection{Candidate comparison}
+
+C2 had the lowest relative WIS across states, \CTwoRel{} (95\% CI: \CTwoLow--\CTwoHigh), and was the only candidate whose interval lies entirely below 1 (figure~\ref{fig:candidates} and table~\ref{tab:candidates}). The TFT alone (C1) tied with B3, at \COneRel{} (95\% CI: \COneLow--\COneHigh). The case climatology (B2) reached \BTwoRel{} (95\% CI: \BTwoLow--\BTwoHigh), so the gain of C2 over its two climatological members is small.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{fig_candidates.pdf}
+\caption{WIS relative to B3 across the 26 states over 10 seasons, with 95\% bootstrap confidence intervals. The dashed line marks the performance of B3; values below 1 favour the candidate.}
+\label{fig:candidates}
+\end{figure}
+
+\begin{table}[!ht]
+\caption{WIS relative to B3, with 95\% CI, over 10 seasons. The last column is the share of state-seasons in which the model beat B3.}
+\label{tab:candidates}
+\centering\small
+\input{../generated/tab_candidates.tex}
+\end{table}
+
+\subsection{Results by season and seed}
+
+C2 was below B3 in \CTwoBelow{} of the 10 seasons, and C1 in \COneBelow{} (figure~\ref{fig:seeds}).
+
+TFT performance depends strongly on the seed. The aggregate relative WIS across states ranged from \SeedMin{} to \SeedMax{} over the 5 seeds, with a standard deviation of \SeedSD. The distance from C1 to 1 is \COneGap, far smaller than that deviation. By season, the standard deviation between seeds reached \SeedSDMax{} (2016/17). Averaging the seeds (C1) removed the worst single-seed results, and adding the two climatologies (C2) narrowed the range further: the worst season of C2 had a relative WIS of \CTwoWorst, against \COneWorst{} for C1.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{fig_seeds.pdf}
+\caption{WIS relative to B3 across states, by season. Grey points are the five single-seed TFTs and the grey bar their range; C1 is their quantile mean and C2 the combination with B2 and B3. The dashed line marks B3.}
+\label{fig:seeds}
+\end{figure}
+
+\subsection{Effect of candidate selection}
+
+The interval for C2 does not account for its being the best of five candidates on the same data. As an additional analysis, not planned in the protocol, we applied an exact one-sided sign-flip permutation test to the per-season log ratio. Without adjustment, C2 had $p =$ \PRaw. Adjusting for the five candidates gave $p =$ \PBonf{} (Bonferroni) and $p =$ \PMaxT{} (maximum $t$). Using the lowest raw mean as the statistic gave $p =$ \PMinMean, a value driven by the high variance of C5. The evidence favours C2 but depends on the adjustment chosen.
+
+\subsection{Calibration and official baselines}
+
+In the three validations with every candidate (2022/23 to 2024/25), C2 had a ratio of \RatioCTwo{} against the official state-level baseline, and B3 had \RatioBThree{} (table~\ref{tab:secondary}). No model reached the nominal coverage at any level (figure~\ref{fig:coverage}a). The 95\% intervals of C2 covered \CovCTwo\% of the observed state-weeks, against \CovCOne\% for C1 and \CovBThree\% for B3. Coverage fell in the 2023/24 epidemic for every model and recovered in 2024/25 (figure~\ref{fig:coverage}b).
+
+To place these numbers, we computed the same three-validation ratio for every forecast submitted to the IMDC 2026 that covers all three seasons, using the official observed cases. Across states, \IMDCStateBelowOne{} of the \IMDCStateN{} IMDC forecasts, which include the baseline itself, had a ratio below 1, and the best reached \IMDCStateBest; C2 would have ranked \IMDCStateRankCTwo{}th. Across cities, C2 (\IMDCCityCTwo) would have ranked \IMDCCityRankCTwo{}nd of \IMDCCityN, behind a single submission (\IMDCCityBest). Our original submission had ratios of \IMDCStateSubmitted{} for states and \IMDCCitySubmitted{} for cities over the same seasons. This comparison favours C2: the IMDC forecasts were issued in real time, whereas C2 uses revised data and was selected after these seasons were known.
+
+\begin{table}[!ht]
+\caption{WIS ratio against the official baselines and empirical coverage across states (\%), in the 2022/23 to 2024/25 validations.}
+\label{tab:secondary}
+\centering\small
+\resizebox{\linewidth}{!}{\input{../generated/tab_secondary.tex}}
+\end{table}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{fig_coverage.pdf}
+\caption{Empirical coverage of the central forecast intervals across states, 2022/23 to 2024/25. (a) Mean coverage at each nominal level; the grey diagonal marks perfect calibration. (b) Coverage of the 95\% interval by season, with the same colours as in (a).}
+\label{fig:coverage}
+\end{figure}
+
+\subsection{Where the models fail}
+
+Underprediction accounts for \UnderMin\% to \UnderMax\% of the WIS of C1 to C4 across states in the three validations, and for \UnderBThree\% of that of B3 (figure~\ref{fig:components}). Overprediction is negligible for these models (\OverCTwo\% of the WIS of C2). In the 2023/24 epidemic, the mean WIS of C2 was \WisEpidemic, against \WisBefore{} in 2022/23 and \WisAfter{} in 2024/25, and 95\% coverage fell to \CovEpidemic\%.
+
+The arithmetic mean WIS ranks the models differently from the primary metric: over the three validations, C2 had a mean of \MeanWisCTwo, against \MeanWisBThree{} for B3 and \MeanWisBTwo{} for B2. The mean is dominated by the largest states in the 2023/24 epidemic, where all models failed, whereas the primary metric gives every state-season the same weight.
+
+Figure~\ref{fig:fan} shows the forecasts for the three states with the most cases in 2023/24 (\FanStates). In 2023/24, the observed peak was well above the upper 95\% bound of C2 in all three. Underprediction was not limited to the epidemic: in S\~ao Paulo, the median of C2 was also below the observed curve in 2022/23 and 2024/25. In these states, the forecast peak week was close to the observed one; the error was in the height of the curve.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{fig_components.pdf}
+\caption{Decomposition of the mean WIS across states into underprediction, dispersion and overprediction, 2022/23 to 2024/25. Numbers give the total mean WIS.}
+\label{fig:components}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{fig_fan.pdf}
+\caption{Weekly dengue forecasts issued at EW25 and observed cases for the three states with the most cases in 2023/24, in the three validation seasons. Shaded bands are the 50\% and 95\% intervals of C2; the dashed line is the median of the TFT alone (C1). Note the different vertical scales.}
+\label{fig:fan}
+\end{figure}
+
+%% ---------------------------------------------------------------------------
+\section{Discussion}
+
+Over 10 seasons evaluated out of sample, a simple equal-weight combination of the TFT with two climatologies (C2) outperformed the parameter climatology (B3), whereas the TFT alone did not. The TFT on its own was unstable: the choice of random seed changed its relative WIS by more than the difference between it and the climatology. Averaging seeds and then averaging with climatologies removed most of this instability (figure~\ref{fig:seeds}). This agrees with the experience of influenza forecasting, where ensembles were more reliable than any single model~\cite{ray2018ensembles,reich2019flu}. A possible explanation is that averaging reduces the variance of the TFT across seasons and seeds while the climatologies keep the forecast close to the historical range; we did not test this in isolation.
+
+The dominant problem is the magnitude of the season, not its timing. Underprediction makes up about nine-tenths of the WIS for the TFT, for the combinations and for the climatologies themselves, so it is not a defect of the neural network alone. Three features of our design may contribute. First, climatologies cannot forecast a season larger than any in their history, and the 2023/24 season was the largest in our series, which starts in 2010. Second, the reconstruction holds each municipality's draws at its predicted 98\% quantile, so the sampled total can never exceed it; we did not measure how much this truncation contributes. Third, the TFT sees only 27\% of the municipality-seasons with a shape fit, which are probably the larger outbreaks. The low share of overprediction suggests that the intervals are too narrow on the upper side rather than biased overall.
+
+Our results have practical implications. Season-ahead dengue forecasts should report their skill against a climatology, since a deep model can look convincing in a single season and still tie with climatology over ten. Simple combinations are a safer default than a single network. Because even the best model underestimated the largest epidemic, plans that rely on these forecasts should include scenarios above the upper bound of the forecast interval.
+
+Against the other IMDC 2026 forecasts, C2 sits in the upper group but is not the best, and only a minority of the submissions beat the official state-level baseline at all. Together with our own climatologies, this indicates that a season-ahead dengue forecast is hard to improve beyond the historical range, whatever the model class. Earlier season-ahead work in Brazil used seasonal climate forecasts to anticipate risk three months ahead~\cite{lowe2014worldcup,lowe2016elife}; those studies scored the probability of exceeding incidence thresholds rather than the full weekly curve, so their skill is not directly comparable with the WIS reported here.
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item \textbf{No confirmatory test.} The rolling origin protects the model weights, but not the design decisions. The same seasons informed earlier versions of the model and the selection of C2.
+  \item \textbf{Revised data.} Cases and climate are current values rather than the versions available in real time, which favours all models.
+  \item \textbf{Few seasons.} With 10 seasons, statistical power is limited, and the result depends on the multiplicity adjustment.
+  \item \textbf{Richards fits.} Only 27\% of the municipality-seasons have a fit, and the fits are not the official Episcanner ones.
+  \item \textbf{Forecast reconstruction.} The descriptors are sampled independently and draws are held at the 2\% and 98\% quantiles.
+  \item \textbf{Training budget.} The best epoch was the last allowed one in \TFTBestAtLimit{} of the \TFTRuns{} runs.
+  \item \textbf{C5 quantiles.} Chronos-Bolt only predicts quantiles from 0.1 to 0.9, so its 90\% and 95\% intervals repeat the 80\% interval.
+\end{itemize}
+
+Future work should test whether the upper tail can be widened without losing sharpness, for example by sampling the descriptors jointly or by removing the truncation, and whether spatial structure between municipalities, such as mobility or adjacency graphs, helps to anticipate large epidemics.
+
+%% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+In season-ahead dengue forecasting in Brazil, the TFT alone did not outperform a parameter climatology. A simple combination of the TFT with two climatologies performed best over the 10 seasons evaluated, with out-of-sample errors, but it has not yet been confirmed on data that played no part in its selection. Forecasts of every model for 2026/27, made with data up to EW25/2026, were deposited on 26 November 2026 with a SHA-256 manifest (repository tag \texttt{deposito-2026-11-26}) and will be scored after EW40/2027.
+
+%% ---------------------------------------------------------------------------
+\ethics{This study used only aggregated, publicly available surveillance counts and environmental data; no individual-level data were accessed. \pending{confirm that no ethics approval was required.}}
+
+\dataccess{The code, frozen protocol, amendments and the forecasts of every model are available at \url{https://github.com/ZuilhoSe/3rd_imdc_fgv_pattern-blue}; the prospective 2026/27 forecasts are under the tag \texttt{deposito-2026-11-26}. Case and climate data were obtained from the Mosqlimate platform for the IMDC 2026~\cite{imdc2026}. \pending{archive a release with a DOI (e.g.\ Zenodo) and cite it here.}}
+
+\aiuse{We used Claude (Anthropic), a large language model, as an assistant for writing and reviewing code, producing figures, running the analyses and editing the text. The authors designed the study, checked the code and every reported number, and take full responsibility for the content.}
+
+\aucontribute{\pending{CRediT roles, entered in the submission system.}}
+
+\competing{\pending{We declare we have no competing interests.}}
+
+\funding{\pending{funding sources and grant numbers.}}
+
+\ack{\pending{acknowledgements, e.g.\ the IMDC organizers and the FGV computing cluster.}}
+
+\bibliographystyle{RS}
+\bibliography{../refs}
+
+\end{document}

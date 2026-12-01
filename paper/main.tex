@@ -1,0 +1,349 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\input{generated/results.tex}
+\input{generated/architecture.tex}
+
+\newcommand{\pending}[1]{\textcolor{red!75!black}{[TO DO: #1]}}
+
+\title{Season-ahead dengue forecasting in Brazil:\\
+a diagnostic of the Temporal Fusion Transformer against climatologies}
+\author{Zuilho Segundo, Iasmim Almeida, Flávio Codeço Coelho\\[1ex]
+\normalsize School of Applied Mathematics (EMAp), Getulio Vargas Foundation (FGV)\\
+\normalsize Rio de Janeiro, Brazil}
+\date{Draft of November 18, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Forecasting an entire dengue season requires decisions months before transmission starts, a horizon at which simple climatologies are hard to beat. We evaluate a global Temporal Fusion Transformer (TFT) that predicts, at epidemiological week (EW) 25, the total and the Richards-curve shape of the following season in 5,570 Brazilian municipalities. Five candidates, fixed in a frozen protocol, were compared over 10 seasons (2015/16 to 2024/25) with a rolling origin: each forecast comes from a model trained without the season being evaluated. The primary metric was the weighted interval score (WIS) relative to a parameter climatology (B3) across 26 federative units. The TFT alone tied with B3 (\COneRel; 95\% CI: \COneLow--\COneHigh). A quantile average of the TFT and two climatologies had the lowest value (\CTwoRel; 95\% CI: \CTwoLow--\CTwoHigh) and was below B3 in \CTwoBelow{} of the 10 seasons. Underprediction was the main source of error, especially in the 2023/24 epidemic. Because the combination was selected on these same seasons, the result still needs confirmation on independent data; forecasts for 2026/27 will be deposited for that purpose.
+\end{abstract}
+
+\noindent\textbf{Keywords:} dengue; probabilistic forecasting; Temporal Fusion Transformer; Richards curve; weighted interval score.
+
+\section{Introduction}
+
+Dengue forecasts issued months in advance support the planning of surveillance and health care. Open challenges have been used to compare probabilistic forecasting methods for the disease~\cite{johansson2019challenge,araujo2025sprint}. In the 3rd Infodengue-Mosqlimate Dengue Challenge (IMDC 2026), forecasts are issued at EW25 and cover EW41 to EW40 of the following year, 16 to 68 weeks ahead~\cite{imdc2026}.
+
+Climatologies are hard to beat at this horizon. The version of our model submitted to the challenge had a WIS ratio of \RatioSubmitted{} against the official state-level baseline, which motivated the evaluation described here.
+
+The question of this paper is simple: does a deep model that predicts season descriptors add information to a climatology? Our contributions are:
+\begin{enumerate}
+  \item a global formulation based on Richards descriptors for 5,570 municipalities;
+  \item a rolling-origin evaluation over 10 seasons, with seed-to-seed variability measured;
+  \item a diagnostic of where the models fail, with the underprediction of large epidemics as the main limitation.
+\end{enumerate}
+
+\pending{related work: read the sources and position the paper within the literature on dengue forecasting, hybrid models and foundation models.}
+
+\section{Data}
+
+The dataset contains weekly dengue cases for the 5,570 municipalities from January 3, 2010 to June 21, 2026 (EW25/2026). Table~\ref{tab:data} summarizes the variables. The hashes of the files used are recorded in the protocol manifest.
+
+\begin{table}[ht]
+\centering
+\caption{Variables used by the TFT.}
+\label{tab:data}
+\small
+\begin{tabular}{@{}p{3.6cm}p{10.6cm}@{}}
+\toprule
+Block & Content \\
+\midrule
+Cases & Weekly dengue cases and incidence by municipality; chikungunya as a covariate \\
+Observed climate & ERA5 via Mosqlimate: temperature, rainfall, humidity, pressure, thermal range and rainy days \\
+Climate forecasts & Temperature, rainfall and humidity, from monthly issues \\
+Ocean indices & ENSO, IOD and PDO \\
+Afya accesses & Series from 2021 onward, with an availability indicator \\
+Static & State, K\"oppen class, biome, macroregion and health region \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The model targets are the log of total cases and the Richards curve~\cite{richards1959} parameters of each municipality-season. The fits were produced by our own procedure and are not those published by Episcanner~\cite{araujo2025episcanner}. They cover 27\% of the municipality-seasons; the shape loss is not computed for the others.
+
+The evaluation covers 26 federative units, hereafter \emph{states} (Esp\'irito Santo is excluded, as in the challenge), and the 15 cities of the municipal track.
+
+\section{Methods}
+
+\subsection{Formulation}
+
+The model does not forecast cases week by week. It predicts four season descriptors and reconstructs the weekly curve (Figure~\ref{fig:pipeline}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=2pt,align=center,font=\footnotesize,minimum height=1.25cm,text width=2.25cm,fill=black!3},
+  arrow/.style={-{Stealth[length=2mm]},black!65},
+  node distance=0.42cm]
+\node[box] (a) {52 weeks of history up to EW25};
+\node[box,right=of a] (b) {Global TFT: 7 quantiles of 4 descriptors};
+\node[box,right=of b] (c) {Draws and Richards curve};
+\node[box,right=of c] (d) {State sum with Gaussian copula};
+\node[box,right=of d,fill=blue!8] (e) {C2: quantile mean with B2 and B3};
+\foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arrow] (\x) -- (\y);
+\end{tikzpicture}
+\caption{From the historical series to the weekly forecast of the selected candidate.}
+\label{fig:pipeline}
+\end{figure}
+
+With $a=\alpha$, $b=\alpha\beta$ and $t_j$ the peak week, the cumulative fraction at week $t$ is
+\begin{equation}
+F(t) = 1 - \left[1 + a\,e^{\,b\,(t-t_j)}\right]^{-1/a}.
+\end{equation}
+Cases in week $t$ are proportional to $F(t)-F(t-1)$, normalized to sum to the sampled total. The peak week $t_j$ is indexed from the start of the season (EW41 $=0$). We call season $s$ the period from EW41 of year $s-1$ to EW40 of year $s$.
+
+\subsection{Temporal Fusion Transformer architecture}
+
+We use a global TFT~\cite{lim2021tft}, implemented in PyTorch Forecasting 1.7.0 and shared by all municipalities (Figure~\ref{fig:tft}). A new network is trained for each cut and seed. All \TFTRuns{} networks have the same architecture, with \TFTParams{} trainable parameters (Table~\ref{tab:tftparams}).
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  lay/.style={draw=black!55,rounded corners=2pt,align=center,font=\footnotesize,fill=black!3,minimum height=0.8cm,inner sep=2pt},
+  input/.style={lay,fill=black!12},
+  stat/.style={lay,fill=orange!14},
+  outp/.style={lay,fill=blue!12},
+  arrow/.style={-{Stealth[length=1.8mm]},black!65},
+  lab/.style={font=\scriptsize,text=black!75}]
+\node[input,text width=3.1cm] (si) at (1.7,0) {Static inputs\\\TFTStaticVars{} variables};
+\node[input,text width=3.9cm] (ei) at (7.2,0) {Encoder inputs: \TFTEncoderVars{} variables, up to 52 weeks};
+\node[input,text width=3.9cm] (di) at (12.6,0) {Decoder inputs: \TFTDecoderVars{} known variables, 1 week};
+\node[stat,text width=3.1cm] (sv) at (1.7,-1.45) {Variable selection};
+\node[lay,text width=3.9cm] (ev) at (7.2,-1.45) {Variable selection};
+\node[lay,text width=3.9cm] (dv) at (12.6,-1.45) {Variable selection};
+\node[stat,text width=3.1cm] (ctx) at (1.7,-3.35) {Static covariate encoders: 4 contexts};
+\node[lay,text width=3.9cm] (le) at (7.2,-3.35) {LSTM encoder\\1 layer, 32 units};
+\node[lay,text width=3.9cm] (ld) at (12.6,-3.35) {LSTM decoder\\1 layer, 32 units};
+\node[lay,text width=9.3cm] (en) at (9.9,-4.75) {Static enrichment (gated residual network)};
+\node[lay,text width=9.3cm] (at) at (9.9,-5.9) {Interpretable multi-head attention: 2 heads, causal mask};
+\node[lay,text width=9.3cm] (gr) at (9.9,-7.05) {Position-wise gated residual network};
+\node[outp,text width=9.3cm] (ou) at (9.9,-8.2) {4 linear heads, 7 quantiles each: $\log$ total cases, $\alpha$, $\beta$, $t_j$};
+\foreach \a/\b in {si/sv,ei/ev,di/dv,sv/ctx,ev/le,dv/ld,le/en,en/at,at/gr,gr/ou} \draw[arrow] (\a) -- (\a |- \b.north);
+\draw[arrow] (ld.south) -- (ld.south |- en.north);
+\draw[arrow] (le) -- node[lab,above] {state} (ld);
+\draw[arrow] (ctx) -- node[lab,above] {$c_h,\,c_c$} (le);
+\draw[arrow] (ctx.south) |- node[lab,pos=0.75,above] {$c_e$} (en.west);
+\draw[arrow] (3.0,-2.95) -- (3.0,-2.4) -- (8.5,-2.4) -- (8.5,-1.85);
+\draw[arrow] (8.5,-2.4) -- (13.9,-2.4) -- (13.9,-1.85);
+\node[lab,above] at (4.2,-2.4) {$c_s$};
+\end{tikzpicture}
+\caption{Architecture of the TFT. Orange blocks process static inputs. The contexts $c_s$, $c_h$, $c_c$ and $c_e$ condition variable selection, the initial LSTM states and the static enrichment. Gated skip connections around the LSTM, attention and position-wise layers are omitted.}
+\label{fig:tft}
+\end{figure}
+
+\paragraph{Samples.} A sample pairs a municipality with a week $w$ of year $X$. The encoder reads up to 52 weeks before $w$ (at least 20), and the decoder has a single step, at $w$. The target is the set of four descriptors of season $X+1$. The decoder step is not a forecast horizon: it is the position at which the network issues the descriptors of the whole season, so the TFT is used here as a sequence-to-one model. Training samples use $w$ from EW20 to EW32. Validation and forecasting use $w=$ EW26, so that the encoder ends at the cut.
+
+\paragraph{Inputs.} Table~\ref{tab:tftinputs} lists the inputs. No municipality identifier is used. Each municipality is represented by its static covariates, including the center and scale of its past targets.
+
+\begin{table}[ht]
+\centering
+\caption{Inputs of the TFT.}
+\label{tab:tftinputs}
+\small
+\begin{tabular}{@{}p{3.5cm}cp{9.9cm}@{}}
+\toprule
+Group & $n$ & Variables \\
+\midrule
+Static categorical & 5 & State, K\"oppen class, biome, macroregion and health region (embedding sizes 10, 5, 4, 4 and 48) \\
+Static real & 9 & Encoder length; center and scale of each of the 4 normalized targets \\
+Known (all steps) & 8 & Week of the season with its sine and cosine, log population, forecast temperature, rainfall and humidity, relative time index \\
+Observed (encoder) & 20 & Log dengue cases, log incidence and log chikungunya cases; mean, minimum and maximum of temperature, rainfall and humidity; pressure, thermal range and rainy days; ENSO, IOD and PDO; log Afya accesses and their availability indicator \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Network.} Categorical inputs pass through embeddings, and each real input through a linear layer of size 16. Variable selection networks weight the inputs of each block. Static covariate encoders produce four context vectors, which condition variable selection, the initial hidden and cell states of the LSTM and the static enrichment. The hidden size is 32 and the dropout is 0.1 throughout. Most of the parameters are in the variable selection networks (Table~\ref{tab:tftparams}).
+
+\begin{table}[ht]
+\centering
+\caption{Trainable parameters of the TFT by block.}
+\label{tab:tftparams}
+\small
+\input{generated/tab_tft_params.tex}
+\end{table}
+
+\paragraph{Loss.} Targets are normalized by municipality, using only seasons completed before the cut. The log total and $t_j$ are not transformed; $\alpha$ uses a logit transform and $\beta$ a log transform. With $\ell_\tau$ the pinball loss and $\tau \in \mathcal{T}=\{0.02, 0.10, 0.25, 0.50, 0.75, 0.90, 0.98\}$, the loss over $N$ samples is, up to a constant factor,
+\begin{equation}
+\mathcal{L} = \frac{1}{N}\sum_{i=1}^{N}\sum_{d=1}^{4} w_{id}\sum_{\tau\in\mathcal{T}}\ell_\tau\!\left(y_{id}-\hat{q}_{id\tau}\right).
+\end{equation}
+For the log total, $w_{id}=1$. For the three shape descriptors, $w_{id}=\delta_i/\pi$, where $\delta_i$ is 1 if the target season of sample $i$ has a Richards fit and 0 otherwise, and $\pi$ is the share of municipality-seasons with a fit at the cut.
+
+\paragraph{Training.} Each cut $Y$ is trained in two stages. The first uses target seasons up to $Y-2$ and stops early on the loss of season $Y-1$, with a patience of 5 and at most 25 epochs of 400 batches of 256 samples. It uses Adam with a learning rate of 0.003, halved after 3 epochs without improvement, and gradient-norm clipping at 0.1. The second stage restarts from the best checkpoint and runs 3 epochs on all target seasons up to $Y-1$, with a learning rate of 0.0003 and no validation. Each cut was trained with 5 seeds (1, 2, 3, 4 and 42) on an A100 GPU. The best validation epoch had a median of \TFTBestMedian{} and ranged from \TFTBestMin{} to \TFTBestMax; it was the last allowed epoch in \TFTBestAtLimit{} of the \TFTRuns{} runs, so the limit may have stopped these runs before convergence.
+
+\subsection{From descriptors to weekly forecasts}
+
+For each municipality, each descriptor is sampled by inverse transform from its 7 predicted quantiles, with linear interpolation between them. Draws beyond the 2\% and 98\% levels are held at those quantiles, and the four descriptors are sampled independently. City forecasts use 3,000 draws. State forecasts use 1,000 draws and sum the curves of all municipalities in each draw, with dependence between municipalities given by a one-factor Gaussian copula with parameter $\rho$, applied to each descriptor. The draws yield the 9 quantiles required by the challenge in each week. C1 averages these weekly quantiles over the 5 seeds.
+
+\subsection{Baselines and candidates}
+
+Table~\ref{tab:models} lists the models. The candidate list was closed in the protocol, before the new seeds were run. Exploratory single-seed versions of C1 and C3 had already been evaluated on these seasons.
+
+\begin{table}[ht]
+\centering
+\caption{Baselines and candidates.}
+\label{tab:models}
+\small
+\begin{tabular}{@{}lp{12.8cm}@{}}
+\toprule
+Id & Description \\
+\midrule
+B1 & Persistence of the last 52 weeks, with an empirical multiplicative error \\
+B2 & Case climatology: historical quantiles by season week, in a $\pm 2$-week window \\
+B3 & Parameter climatology: historical quantiles of each municipality's descriptors (primary reference) \\
+C1 & TFT, quantile mean of the 5 seeds \\
+C2 & Quantile mean of B2, B3 and C1, with equal weights \\
+C3 & Total predicted by C1 with the shape of B3 \\
+C4 & Quantile gradient boosting of the log total, with the shape of B3 \\
+C5 & Chronos-Bolt Small, zero-shot, applied directly to state and city series \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Evaluation protocol}
+
+\subsection{Rolling origin}
+
+For each year $Y$ from 2015 to 2024, we train a new model using only data up to EW25 of $Y$ and forecast from EW41 of $Y$ to EW40 of $Y+1$ (Figure~\ref{fig:origin}). Inputs, targets, normalizer, training and validation all respect this cut. The 2024/25 forecast, for example, comes from a model that never saw that season.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=0.72cm,y=0.5cm,font=\footnotesize]
+\foreach \row/\yr in {0/2015,1/2016,3/2023,4/2024} {
+  \pgfmathsetmacro{\cutx}{\yr-2010+0.47}
+  \pgfmathsetmacro{\startx}{\yr-2010+0.77}
+  \pgfmathsetmacro{\endx}{\yr-2010+1.77}
+  \fill[black!28] (0,-\row) rectangle (\cutx,-\row+0.62);
+  \fill[blue!65!black] (\startx,-\row) rectangle (\endx,-\row+0.62);
+  \node[anchor=east] at (-0.1,-\row+0.3) {Cut \yr};
+}
+\node at (8,-1.75) {$\vdots$};
+\draw[black!55] (0,-4.4) -- (16,-4.4);
+\foreach \a in {2010,2014,2018,2022,2026} {
+  \pgfmathsetmacro{\px}{\a-2010}
+  \draw[black!55] (\px,-4.4) -- (\px,-4.55);
+  \node[anchor=north] at (\px,-4.55) {\a};
+}
+\fill[black!28] (3.2,-6.2) rectangle (3.8,-5.8);
+\node[anchor=west] at (3.9,-6) {data used for training};
+\fill[blue!65!black] (9.2,-6.2) rectangle (9.8,-5.8);
+\node[anchor=west] at (9.9,-6) {forecast season};
+\end{tikzpicture}
+\caption{Rolling-origin scheme: each season is forecast by a model that has not seen it.}
+\label{fig:origin}
+\end{figure}
+
+\subsection{Metrics}
+
+The error metric is the weighted interval score (WIS)~\cite{bracher2021wis}, computed from the median and the 50\%, 80\%, 90\% and 95\% intervals:
+\begin{equation}
+\mathrm{WIS} = \frac{1}{K+\tfrac12}\left(\tfrac12\,|y-m| + \sum_{k=1}^{K}\frac{\alpha_k}{2}\,\mathrm{IS}_{\alpha_k}\right).
+\end{equation}
+The primary metric is the WIS relative to B3 across states, given by the geometric mean of $(\mathrm{WIS}_{\text{model}}+1)/(\mathrm{WIS}_{\text{B3}}+1)$ over unit-seasons. Values below 1 favor the model. The 95\% intervals come from a bootstrap of seasons. The parameter $\rho$ of each cut $Y$ is selected using only cuts up to $Y-2$, on the grid $\{0.5,\,0.8,\,1.0\}$, with 0.5 when no history is available.
+
+The secondary metrics are the relative WIS across cities, the WIS ratio against the official IMDC baselines (PROCC for states and EMAp LSTM for cities), interval coverage and the WIS components.
+
+\subsection{Preregistration}
+
+The protocol was frozen on November 15, 2026, before the new seeds were run and the candidates were built, and was published as a repository tag. Later changes were recorded as dated amendments, published in the repository on November 18, 2026. The selected candidate is the one with the lowest relative WIS across states. The protocol also planned a confirmatory test on chikungunya, which was withdrawn before any TFT training or scoring (amendment E7). This paper therefore has no confirmatory test.
+
+\section{Results}
+
+\subsection{Candidate comparison}
+
+C2 had the lowest relative WIS across states, \CTwoRel{} (95\% CI: \CTwoLow--\CTwoHigh), and was the only candidate whose interval lies entirely below 1 (Figure~\ref{fig:candidates} and Table~\ref{tab:candidates}). The TFT alone (C1) tied with B3, at \COneRel{} (95\% CI: \COneLow--\COneHigh). The case climatology (B2) reached \BTwoRel{} (95\% CI: \BTwoLow--\BTwoHigh).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{generated/fig_candidates.pdf}
+\caption{WIS relative to B3 across the 26 states, over 10 seasons. The dashed line marks the performance of B3.}
+\label{fig:candidates}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{WIS relative to B3, with 95\% CI, over 10 seasons. The last column is the share of state-seasons in which the model beat B3.}
+\label{tab:candidates}
+\small
+\input{generated/tab_candidates.tex}
+\end{table}
+
+\subsection{Results by season}
+
+C2 was below B3 in \CTwoBelow{} of the 10 seasons, and C1 in \COneBelow{} (Figure~\ref{fig:seasons}). The worst season of C2 had a relative WIS of \CTwoWorst; that of C1 had \COneWorst.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{generated/fig_seasons.pdf}
+\caption{WIS relative to B3 across states, by season.}
+\label{fig:seasons}
+\end{figure}
+
+\subsection{Seed-to-seed variation}
+
+TFT performance depends on the seed. The aggregate relative WIS across states ranged from \SeedMin{} to \SeedMax{} over the 5 seeds, with a standard deviation of \SeedSD. The distance from C1 to 1 is \COneGap, far smaller than that deviation. By season, the standard deviation between seeds reached \SeedSDMax.
+
+\subsection{Effect of candidate selection}
+
+The interval for C2 does not account for its being the best of five candidates on the same data. As an additional analysis, not planned in the protocol, we applied an exact one-sided sign-flip permutation test to the per-season log ratio. Without adjustment, C2 had $p =$ \PRaw. Adjusting for the five candidates gave $p =$ \PBonf{} (Bonferroni) and $p =$ \PMaxT{} (maximum $t$). Using the lowest raw mean as the statistic gave $p =$ \PMinMean, a value driven by the high variance of C5. The evidence favors C2 but depends on the adjustment chosen.
+
+\subsection{Official validations and coverage}
+
+In the three validations with every candidate (2022/23 to 2024/25), C2 had a ratio of \RatioCTwo{} against the official state-level baseline, and B3 had \RatioBThree{} (Table~\ref{tab:secondary}). No model reached the nominal 95\% coverage across states.
+
+\begin{table}[ht]
+\centering
+\caption{WIS ratio against the official baselines and empirical coverage across states (\%), in the 2022/23 to 2024/25 validations.}
+\label{tab:secondary}
+\small
+\input{generated/tab_secondary.tex}
+\end{table}
+
+\subsection{Where the models fail}
+
+Underprediction accounts for \UnderMin\% to \UnderMax\% of the WIS of C1 to C4 across states in the three validations. In the 2023/24 epidemic, the mean WIS of C2 was \WisEpidemic, against \WisBefore{} in 2022/23 and \WisAfter{} in 2024/25, and 95\% coverage fell to \CovEpidemic\%.
+
+\section{Discussion}
+
+Over these 10 seasons, evaluated out of sample, C2 outperformed B3, whereas the TFT alone did not. One possible explanation is that averaging reduces the variability of the TFT across seasons and seeds; this hypothesis was not tested in isolation.
+
+The dominant problem remains the magnitude of the season. Underprediction makes up most of the WIS, and the error was much larger in the 2023/24 epidemic.
+
+\pending{compare with the IMDC results and the literature after reading the sources.}
+
+\subsection{Limitations}
+
+\begin{itemize}
+  \item \textbf{No confirmatory test.} The rolling origin protects the model weights, but not the design decisions. The same seasons informed earlier versions of the model and the selection of C2.
+  \item \textbf{Revised data.} Cases and climate are current values rather than historical vintages, which favors all models.
+  \item \textbf{Few seasons.} With 10 seasons, statistical power is limited.
+  \item \textbf{Richards fits.} Only 27\% of the municipality-seasons have a fit, and the fits are not the official Episcanner ones.
+  \item \textbf{Forecast reconstruction.} The descriptors are sampled independently and draws are held at the 2\% and 98\% quantiles, so a municipality's sampled total never exceeds its predicted 98\% quantile. We did not measure how much this contributes to underprediction.
+  \item \textbf{C5 quantiles.} Chronos-Bolt only predicts quantiles from 0.1 to 0.9, so its 90\% and 95\% intervals repeat the 80\% interval.
+\end{itemize}
+
+\section{Conclusion}
+
+In season-ahead dengue forecasting in Brazil, the TFT alone did not outperform a parameter climatology. A simple combination of the TFT with two climatologies performed best over the 10 seasons evaluated, with out-of-sample errors, but it has not yet been confirmed on data that played no part in its selection. Forecasts for 2026/27, made with data up to EW25/2026, will be deposited for that evaluation, to be scored after EW40/2027.
+
+\section*{Code and data availability}
+
+The code, protocol and amendments are available at \url{https://github.com/ZuilhoSe/3rd_imdc_fgv_pattern-blue}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+
+\end{document}

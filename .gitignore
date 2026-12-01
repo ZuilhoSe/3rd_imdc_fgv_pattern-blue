@@ -210,3 +210,9 @@ src/outputs/v3/
 data/processed/base_weekly_chik.parquet
 data/processed/base_weekly_v3_chik.parquet
 src/models/checkpoints/v3_chik/
+
+# Chikungunya fora do primeiro artigo (emenda E7): saídas locais ficam fora do git
+src/outputs/params_chik/
+src/outputs/rolling_chik/
+# Saídas do Slurm trazidas do HPC (os logs de treino já são ignorados por *.log)
+src/outputs/hpc_logs/slurm/
