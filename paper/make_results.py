@@ -45,6 +45,8 @@ official_city = load("official_ratio_city.csv").set_index("model")
 by_validation = load("intervals_by_validation_state.csv")
 by_validation = by_validation[by_validation["cut_year"].isin(VALIDATIONS)]
 components = load("intervals_state.csv").set_index("model")
+by_seed = load("c2_por_semente.csv")
+by_seed = by_seed[by_seed["nivel"] == "state"].set_index("modelo")
 
 
 def ratio_3val(table, model):
@@ -143,6 +145,19 @@ def table_secondary():
     write_table("tab_secondary.tex", header, "@{}lcccccc@{}", rows)
 
 
+def seed_macros():
+    """C2 rebuilt with each single seed instead of C1 (reports/v3/c2_por_semente.csv)."""
+    single = by_seed.loc[[f"tft_v3_s{s}" for s in (1, 2, 3, 4, 42)]]
+    combo = by_seed.loc[[f"c2_s{s}" for s in (1, 2, 3, 4, 42)]]
+    return {
+        "SeedWidthMin": num(single["largura_ic"].min()), "SeedWidthMax": num(single["largura_ic"].max()),
+        "COneWidth": num(by_seed.loc["c1", "largura_ic"]),
+        "CTwoSeedMin": num(combo["wis_rel"].min()), "CTwoSeedMax": num(combo["wis_rel"].max()),
+        "CTwoSeedBelowMin": str(int(combo["temporadas_<1"].min())), "CTwoSeedBelowMax": str(int(combo["temporadas_<1"].max())),
+        "CTwoSeedCIBelow": str(int((combo["ic95_sup"] < 1).sum())),
+    }
+
+
 def macros():
     p = permutation_tests()
     seeds = [float(overall[f"tft_v3_s{s}"]) for s in (1, 2, 3, 4, 42)]
@@ -163,6 +178,7 @@ def macros():
         "WisEpidemic": f"{wis.loc[2023, 'wis']:,.0f}", "WisBefore": f"{wis.loc[2022, 'wis']:,.0f}", "WisAfter": f"{wis.loc[2024, 'wis']:,.0f}",
         "CovEpidemic": num(wis.loc[2023, "cov95"], 1),
         "RatioCTwo": num(ratio_3val(official_state, "c2")), "RatioBThree": num(ratio_3val(official_state, "b3")),
+        **seed_macros(),
         "RatioSubmitted": num(float(official_state.loc["3rd_imdc_fgv_pattern-blue", "R"])),
     }
     with open(os.path.join(OUT, "results.tex"), "w", encoding="utf-8") as f:
