@@ -25,7 +25,7 @@ We believe the paper fits the journal's emphasis on sound methods and the report
 
 All code, the protocol, the amendments and the forecasts are openly available. [Zenodo DOI]
 
-This manuscript has not been published and is not under consideration elsewhere. [If applicable: A preprint is available at ...] All authors have approved the submission. The authors declare no competing interests.
+This manuscript has not been published and is not under consideration elsewhere. All authors have approved the submission. The authors declare no competing interests.
 
 Yours sincerely,
 
