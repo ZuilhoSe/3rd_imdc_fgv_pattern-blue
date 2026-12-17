@@ -23,7 +23,7 @@ We believe the paper fits the journal's emphasis on sound methods and the report
 - a test that accounts for the selection of the best candidate;
 - the forecasts of every model for the 2026/27 season, deposited on 26 November 2026 with a SHA-256 manifest, to be scored after the season ends.
 
-All code, the protocol, the amendments and the forecasts are openly available. [Zenodo DOI]
+All code, the protocol, the amendments and the forecasts are openly available. Zenodo: https://doi.org/10.5281/zenodo.25341169
 
 This manuscript has not been published and is not under consideration elsewhere. All authors have approved the submission. The authors declare no competing interests.
 
