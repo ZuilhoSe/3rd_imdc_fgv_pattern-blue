@@ -1,5 +1,7 @@
 # 3rd_imdc_fgv_pattern-blue
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24351586.svg)](https://doi.org/10.5281/zenodo.24351586)
+
 **3rd Infodengue–Mosqlimate Dengue Challenge (IMDC 2026)**
 Tracks: Dengue — State level (mandatory) and City level (optional).
 
@@ -32,15 +34,15 @@ final forecast), each using only information available at that cut-off.
 
 ## Team and Contributors
 
-- **Team leader**: Zuilho Segundo, segundozuilho@gmai.com
+- **Team leader**: Zuilho Segundo, segundozuilho@gmail.com
 - **Institution**: FGV EMAp
-- **Contributors**: Zuilho Segundo, Iasmim Ferreira, Flávio Codeço
+- **Contributors**: Zuilho Segundo, Iasmim Ferreira de Almeida, Flávio Codeço Coelho
 
-| Name           | Institution | Country | Role        |
-|----------------|-------------|---------|-------------|
-| Zuiho Segundo  | FGV EMAp    | Brazil  | Team Leader |
-| Iasmim Almeida | FGV EMAp    | Brazil  | Advisor     |
-| Flávio Codeço  | FGV EMAp    | Brazil  | Professor   |
+| Name                       | Institution | Country | Role        |
+|----------------------------|-------------|---------|-------------|
+| Zuilho Segundo             | FGV EMAp    | Brazil  | Team Leader |
+| Iasmim Ferreira de Almeida | FGV EMAp    | Brazil  | Advisor     |
+| Flávio Codeço Coelho       | FGV EMAp    | Brazil  | Professor   |
 
 
 ---

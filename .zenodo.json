@@ -1,0 +1,41 @@
+{
+  "title": "Pattern Blue: code, frozen protocol and forecasts for \"Can deep learning beat climatology in season-ahead dengue forecasting? A ten-season rolling-origin evaluation in Brazil\"",
+  "upload_type": "software",
+  "description": "<p>Code, frozen protocol, dated amendments and the forecasts of every model for the article <i>Can deep learning beat climatology in season-ahead dengue forecasting? A ten-season rolling-origin evaluation in Brazil</i> (submitted to Royal Society Open Science).</p><p>A global Temporal Fusion Transformer (TFT), trained on all Brazilian municipalities, predicts the parameters of the Richards curve of each epidemic season, and is compared with climatological and persistence baselines over ten seasons (2015/16 to 2024/25) in a rolling-origin evaluation. The forecasts of every model for 2026/27 were deposited on 26 November 2026 with a SHA-256 manifest (tag deposito-2026-11-26).</p><p>This version follows the model submitted to the 3rd Infodengue-Mosqlimate Dengue Challenge (IMDC 2026), archived as v1.0-imdc2026 (doi:10.5281/zenodo.24351586).</p>",
+  "creators": [
+    {
+      "name": "Segundo, Zuilho",
+      "affiliation": "FGV EMAp"
+    },
+    {
+      "name": "Almeida, Iasmim Ferreira de",
+      "affiliation": "FGV EMAp"
+    },
+    {
+      "name": "Coelho, Flávio Codeço",
+      "affiliation": "FGV EMAp"
+    }
+  ],
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "dengue",
+    "forecasting",
+    "Temporal Fusion Transformer",
+    "Richards curve",
+    "Episcanner",
+    "IMDC",
+    "Mosqlimate",
+    "InfoDengue",
+    "rolling-origin evaluation",
+    "weighted interval score",
+    "preregistration"
+  ],
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.24351586",
+      "relation": "isNewVersionOf",
+      "scheme": "doi"
+    }
+  ]
+}

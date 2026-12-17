@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Pattern Blue: code, frozen protocol and forecasts for the season-ahead dengue forecasting article"
+type: software
+doi: "10.5281/zenodo.24351585"
+license: GPL-3.0-only
+repository-code: "https://github.com/ZuilhoSe/3rd_imdc_fgv_pattern-blue"
+authors:
+  - family-names: Segundo
+    given-names: Zuilho
+    affiliation: FGV EMAp
+  - family-names: de Almeida
+    given-names: Iasmim Ferreira
+    affiliation: FGV EMAp
+  - family-names: Coelho
+    given-names: Flávio Codeço
+    affiliation: FGV EMAp
+keywords: [dengue, forecasting, TFT, Richards curve, IMDC]
