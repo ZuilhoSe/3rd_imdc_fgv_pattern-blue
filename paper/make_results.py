@@ -173,6 +173,8 @@ def macros():
         "CTwoWorst": num(c2.max()), "COneWorst": num(c1.max()),
         "SeedMin": num(min(seeds)), "SeedMax": num(max(seeds)), "SeedSD": num(float(overall["dp_sementes"])),
         "SeedSDMax": num(seasons["dp_sementes"].astype(float).max()), "COneGap": num(1 - state("c1")),
+        "HwConsumer": num(float(overall["tft_v3_s42_rtx3050"])), "HwServer": num(float(overall["tft_v3_s42"])),
+        "HwDiff": num(abs(float(overall["tft_v3_s42_rtx3050"]) - float(overall["tft_v3_s42"]))),
         "PRaw": num(p["raw"]), "PBonf": num(p["bonferroni"]), "PMaxT": num(p["maxt"]), "PMinMean": num(p["minmean"], 2),
         "UnderMin": num(min(under), 0), "UnderMax": num(max(under), 0),
         "WisEpidemic": f"{wis.loc[2023, 'wis']:,.0f}", "WisBefore": f"{wis.loc[2022, 'wis']:,.0f}", "WisAfter": f"{wis.loc[2024, 'wis']:,.0f}",
