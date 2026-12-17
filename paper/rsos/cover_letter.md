@@ -1,6 +1,6 @@
 <!-- Draft cover letter for Royal Society Open Science. Fill in the bracketed items before submitting. -->
 
-[Date]
+17 December 2026
 
 The Editor
 Royal Society Open Science
@@ -21,14 +21,14 @@ We believe the paper fits the journal's emphasis on sound methods and the report
 - a frozen protocol with dated amendments;
 - seed-to-seed variability;
 - a test that accounts for the selection of the best candidate;
-- the forecasts of every model for the 2026/27 season, deposited with a SHA-256 manifest before the season, to be scored after it ends.
+- the forecasts of every model for the 2026/27 season, deposited on 26 November 2026 with a SHA-256 manifest, to be scored after the season ends.
 
 All code, the protocol, the amendments and the forecasts are openly available. [Zenodo DOI]
 
-This manuscript has not been published and is not under consideration elsewhere. [If applicable: A preprint is available at ...] All authors have approved the submission. [Competing interests, if any — see the note in sugestao_revisores.md.]
+This manuscript has not been published and is not under consideration elsewhere. [If applicable: A preprint is available at ...] All authors have approved the submission. The authors declare no competing interests.
 
 Yours sincerely,
 
 Zuilho Rodrigues Castro Segundo, on behalf of all authors
 School of Applied Mathematics (EMAp), Fundação Getulio Vargas, Rio de Janeiro, Brazil
-[e-mail]
+segundozuilho@gmail.com

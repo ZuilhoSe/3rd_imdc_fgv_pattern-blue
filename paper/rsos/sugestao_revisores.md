@@ -25,6 +25,6 @@ Se não houver conflito, ela é a melhor revisora de conteúdo sobre previsão s
 
 Se algum autor faz parte da coordenação do Mosqlimate ou da organização do IMDC, isso precisa ser declarado em *Competing interests*, porque o artigo compara o nosso modelo com as submissões do desafio. Sugestão de texto:
 
-> F.C.C. is involved in the Mosqlimate project, which co-organizes the IMDC; he had no access to other teams' forecasts beyond what is publicly available.
+> F.C.C. is involved in the Mosqlimate project, which co-organizes the IMDC, and had no access to other teams' forecasts beyond what is publicly available.
 
 Ajuste conforme a situação real.

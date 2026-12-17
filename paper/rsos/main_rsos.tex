@@ -39,7 +39,7 @@
 \keywords{dengue, probabilistic forecasting, Temporal Fusion Transformer, climatology, Richards curve, weighted interval score}
 
 \corres{Zuilho Rodrigues Castro Segundo\\
-\email{\pending{e-mail}}}
+\email{segundozuilho@gmail.com}}
 
 \begin{abstract}
 Dengue control requires decisions months before transmission begins, a horizon at which historical climatologies are hard to beat. We asked whether deep learning adds information to climatology in season-ahead dengue forecasting in Brazil. A global Temporal Fusion Transformer, trained on weekly cases, climate and ocean indices from 5,570 municipalities, predicted in June the total cases and epidemic-curve shape of the following season. Five candidates, fixed in a frozen protocol, were evaluated over ten seasons (2015/16 to 2024/25) with a rolling origin, so that each season was forecast by a model that had not seen it. The primary metric was the weighted interval score relative to a parameter climatology across 26 federative units. The Transformer alone tied with climatology (\COneRel; 95\% confidence interval \COneLow--\COneHigh) and varied markedly between random seeds. An equal-weight quantile average of the Transformer and two climatologies performed best (\CTwoRel; \CTwoLow--\CTwoHigh), beating climatology in \CTwoBelow{} of 10 seasons. Every model underpredicted large epidemics: underprediction made up \UnderMin--\UnderMax\% of the score of the Transformer and its combinations in the three latest seasons. Because the combination was selected on these seasons, it still needs prospective confirmation; forecasts of every model for 2026/27 were deposited before the season for that purpose.
@@ -382,19 +382,19 @@ Future work should test whether the upper tail can be widened without losing sha
 In season-ahead dengue forecasting in Brazil, the TFT alone did not outperform a parameter climatology. A simple combination of the TFT with two climatologies performed best over the 10 seasons evaluated, with out-of-sample errors, but it has not yet been confirmed on data that played no part in its selection. Forecasts of every model for 2026/27, made with data up to EW25/2026, were deposited on 26 November 2026 with a SHA-256 manifest (repository tag \texttt{deposito-2026-11-26}) and will be scored after EW40/2027.
 
 %% ---------------------------------------------------------------------------
-\ethics{This study used only aggregated, publicly available surveillance counts and environmental data; no individual-level data were accessed. \pending{confirm that no ethics approval was required.}}
+\ethics{This study used only aggregated, publicly available surveillance counts and environmental data provided for the IMDC 2026; no individual-level data were accessed, and no ethics approval was required.}
 
 \dataccess{The code, frozen protocol, amendments and the forecasts of every model are available at \url{https://github.com/ZuilhoSe/3rd_imdc_fgv_pattern-blue}; the prospective 2026/27 forecasts are under the tag \texttt{deposito-2026-11-26}. Case and climate data were obtained from the Mosqlimate platform for the IMDC 2026~\cite{imdc2026}. \pending{archive a release with a DOI (e.g.\ Zenodo) and cite it here.}}
 
 \aiuse{We used Claude (Anthropic), a large language model, as an assistant for writing and reviewing code, producing figures, running the analyses and editing the text. The authors designed the study, checked the code and every reported number, and take full responsibility for the content.}
 
-\aucontribute{\pending{CRediT roles, entered in the submission system.}}
+\aucontribute{Z.R.C.S.: conceptualization, methodology, software, validation, formal analysis, investigation, data curation, visualization, writing (original draft), writing (review and editing). I.F.A.: methodology, validation, supervision, writing (review and editing). F.C.C.: conceptualization, methodology, software, resources, supervision, project administration, funding acquisition, writing (review and editing).}
 
-\competing{\pending{We declare we have no competing interests.}}
+\competing{We declare we have no competing interests.}
 
-\funding{\pending{funding sources and grant numbers.}}
+\funding{This work was supported by the Wellcome Trust [grant number 226088/Z/22/Z] through the Mosqlimate project.}
 
-\ack{\pending{acknowledgements, e.g.\ the IMDC organizers and the FGV computing cluster.}}
+\ack{We thank the organizers of the IMDC and the Mosqlimate project.}
 
 \bibliographystyle{RS}
 \bibliography{../refs}
